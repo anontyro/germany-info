@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Munich Christmas markets</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f5eb;color:#17382f;font:16px/1.5 system-ui,sans-serif}main{max-width:980px;margin:auto;padding:20px}h1{font:700 clamp(32px,6vw,52px)/1.1 Georgia,serif;margin:0}p{margin:8px 0 16px}label,button,select,input{font:inherit}button,select,input{border:1px solid #a7baaa;border-radius:7px;padding:7px;background:white;color:inherit}button{cursor:pointer}input[type=checkbox]{accent-color:#21614e}.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0}#map{height:clamp(280px,48vh,475px);background:#dce7dc;border-radius:12px;overflow:hidden}.pin{border:2px solid white;border-radius:50%;background:#21614e;color:white;font-weight:700;display:grid;place-items:center;box-shadow:0 1px 5px #0006}.pin.closed{background:#626b63}.pin.hotel{background:#843f31}#markets{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:12px}article{padding:12px;background:#fffdf6;border:1px solid #d2ddce;border-radius:9px}article p{margin:4px 0}article button{padding:0;border:0;background:none;text-align:left;font-weight:bold}a{color:#1b604c}details form{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+</style></head>
+<body><main><h1>Munich Christmas markets</h1><p>22–28 December 2026 · Local opening hours</p>
+<details><summary>My hotel</summary><form id="hotel-form"><label>Hotel address <input id="hotel" autocomplete="off"></label><button>Save address</button><button type="button" id="clear">Clear</button></form><p id="hotel-status" role="status">Saved on this device. The map can use coordinates supplied in a private link.</p></details>
+<div class="controls"><label>Visit date <select id="date"></select></label><label><input id="open" type="checkbox"> Hide closed venues</label></div>
+<div id="map" aria-label="Interactive map of Munich"></div><div id="markets"></div>
+</main><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const markets=[["Tollwood","Theresienwiese, Munich",48.1318,11.5512,"14:00–23:30|14:00–22:00","https://www.tollwood.de/markt-und-gastronomie/"],["Marienplatz","Marienplatz, Munich",48.1374,11.5755,"10:00–21:00|10:00–21:00|10:00–14:00","https://www.christkindlmarkt-muenchen.de/en/informationen/munchner-christkindlmarkt-2026-opening-hours-and-how-get-there"],["Residenz Christmas Village","Kaiserhof der Residenz, Munich",48.1414,11.578,"11:00–20:00","https://www.muenchen.de/en/node/23221"],["Medieval market","Wittelsbacherplatz, Munich",48.143,11.575,"11:00–21:00|11:00–21:00","https://www.mittelaltermarkt-muenchen.de/"],["Winterzauber","Viktualienmarkt, Munich",48.1351,11.5767,"10:00–20:00|10:00–20:00|10:00–14:00||||10:00–20:00","https://www.muenchen.de/en/node/18688"],["Haidhausen market","Weißenburger Platz, Munich",48.1303,11.5965,"11:00–21:00|11:00–21:00|10:00–14:00","https://www.haidhauser-weihnachtsmarkt.de/"],["Märchenbazar","Märchenbazar Olympiapark Süd, Munich",48.1649,11.5459,"14:00–22:00|14:00–22:00||12:00–21:00|12:00–21:00|11:00–21:00|14:00–22:00","https://maerchenbazar.de/"],["Isartor winter drinks","Isartor, Munich",48.1341,11.5825,"12:00–22:00|12:00–22:00|11:00–14:00|12:00–22:00|12:00–22:00|12:00–21:00|12:00–22:00","https://www.muenchen.de/en/node/23647"]];
+const days=["Tue 22","Wed 23","Thu 24 · Christmas Eve","Fri 25 · Christmas Day","Sat 26","Sun 27","Mon 28"];
+const params=new URLSearchParams(location.hash.slice(1));
+const coordinates=[params.get("lat"),params.get("lon")];
+const center=coordinates.every(v=>v!==null&&v.trim()&&Number.isFinite(Number(v)))?coordinates.map(Number):null;
+const date=document.querySelector("#date"), open=document.querySelector("#open"), list=document.querySelector("#markets");
+const hotel=document.querySelector("#hotel"), status=document.querySelector("#hotel-status");
+let hotelAddress=params.get("hotel")||"";
+try {hotelAddress=localStorage.getItem("munich-hotel")||hotelAddress;} catch {}
+hotel.value=hotelAddress;
+days.forEach((day,i)=>date.add(new Option(day+" December",i)));
+const today=Number(new Intl.DateTimeFormat("en",{day:"numeric",timeZone:"Europe/Berlin"}).format(new Date()));
+if(today>=22&&today<=28)date.value=today-22;
+const map=window.L?L.map("map").setView(center||[48.1402,11.5684],center?13:12):null;
+if(map)L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+else document.querySelector("#map").textContent="The map could not load. Opening hours and directions are available below.";
+const markers=map&&L.layerGroup().addTo(map);
+function icon(label,type){return L.divIcon({html:label,className:"pin "+type,iconSize:[32,32]});}
+function link(address){
+ const url=new URL("https://www.google.com/maps/dir/");
+ url.searchParams.set("api","1");url.searchParams.set("destination",address);
+ if(hotelAddress)url.searchParams.set("origin",hotelAddress);
+ return '<a href="'+url.href.replaceAll("&","&amp;")+'" target="_blank" rel="noopener">Directions</a>';
+}
+function render(){
+ list.replaceChildren();if(markers)markers.clearLayers();
+ if(markers&&center)L.marker(center,{icon:icon("H","hotel"),title:"Your hotel"}).addTo(markers).bindPopup("Your hotel");
+ markets.forEach(([name,place,lat,lon,times,source],i)=>{
+  const schedule=times.split("|");
+  const hours=schedule[date.value];
+  if(open.checked&&!hours)return;
+  const marker=markers&&L.marker([lat,lon],{icon:icon(i+1,hours?"":"closed"),title:name}).addTo(markers)
+    .bindPopup("<strong>"+name+"</strong><br>"+(hours||"Closed")+"<br>"+link(place));
+  const card=document.createElement("article");
+  card.innerHTML="<button type=\"button\">"+(i+1)+". "+name+"</button><p>"+(hours||"Closed")+"</p>"+link(place)
+   +' · <a target="_blank" rel="noopener" href="'+source+'">Published hours</a>';
+  const button=card.querySelector("button");
+  button.disabled=!marker;
+  button.onclick=()=>{map.panTo([lat,lon]);marker.openPopup();document.querySelector("#map").scrollIntoView({block:"nearest"});};
+  list.append(card);
+ });
+}
+document.querySelector("#hotel-form").onsubmit=e=>{
+ e.preventDefault();hotelAddress=hotel.value.trim();
+ try {localStorage.setItem("munich-hotel",hotelAddress);status.textContent="Directions updated. Address saved on this device.";}
+ catch {status.textContent="Directions updated for this visit.";} render();
+};
+document.querySelector("#clear").onclick=()=>{
+ hotel.value=hotelAddress="";try{localStorage.removeItem("munich-hotel");}catch{}status.textContent="Hotel address cleared.";render();
+};
+date.onchange=open.onchange=render;render();
+</script></body></html>
